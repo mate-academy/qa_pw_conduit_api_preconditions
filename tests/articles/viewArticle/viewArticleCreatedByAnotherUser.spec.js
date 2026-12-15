@@ -1,25 +1,50 @@
+import { expect } from '@playwright/test';
 import { test } from '../../_fixtures/fixtures';
 import { InternalViewArticlePage } from '../../../src/ui/pages/article/view/InternalViewArticlePage';
-import { createArticle } from '../../../src/ui/actions/articles/createArticle';
-import { signUpUser } from '../../../src/ui/actions/auth/signUpUser';
+import { generateStorageStateForAuth } from '../../../src/common/helpers/generateStorageStateForAuth';
 
-test.use({ contextsNumber: 2, usersNumber: 2 });
-
-test.beforeEach(async ({ pages, users, articleWithoutTags }) => {
-  await signUpUser(pages[0], users[0], 1);
-  await signUpUser(pages[1], users[1], 2);
-  await createArticle(pages[0], articleWithoutTags, 1);
-});
+test.use({ usersNumber: 2 });
 
 test('View an article created by another registered user', async ({
+  browser,
+  registeredUsers,
+  articlesApi,
   articleWithoutTags,
-  pages,
-  users,
 }) => {
-  const page = new InternalViewArticlePage(pages[1], 2);
+  const [author, viewer] = registeredUsers;
 
-  await page.open(articleWithoutTags.url);
-  await page.articleHeader.assertTitleIsVisible(articleWithoutTags.title);
-  await page.articleContent.assertArticleTextIsVisible(articleWithoutTags.text);
-  await page.articleHeader.assertAuthorNameIsVisible(users[0].username);
+  const response = await articlesApi.createArticle(
+    {
+      title: articleWithoutTags.title,
+      description: articleWithoutTags.description,
+      body: articleWithoutTags.text,
+      tagList: articleWithoutTags.tags,
+    },
+    author.token,
+  );
+
+  expect(response.ok()).toBe(true);
+
+  const slug = await articlesApi.parseSlugFromResponse(response);
+  const storageState = generateStorageStateForAuth(viewer);
+  const context = await browser.newContext(storageState);
+
+  try {
+    const page = await context.newPage();
+    const viewArticlePage = new InternalViewArticlePage(page, 2);
+
+    await viewArticlePage.open(`https://conduit.mate.academy/article/${slug}`);
+
+    await viewArticlePage.articleHeader.assertTitleIsVisible(
+      articleWithoutTags.title,
+    );
+    await viewArticlePage.articleContent.assertArticleTextIsVisible(
+      articleWithoutTags.text,
+    );
+    await viewArticlePage.articleHeader.assertAuthorNameIsVisible(
+      author.username,
+    );
+  } finally {
+    await context.close();
+  }
 });
