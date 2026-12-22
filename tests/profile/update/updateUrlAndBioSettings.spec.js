@@ -1,32 +1,39 @@
 import { test } from '../../_fixtures/fixtures';
-import { signUpUser } from '../../../src/ui/actions/auth/signUpUser';
+import { EditProfileSettingsPage } from '../../../src/ui/pages/profile/EditProfileSettingsPage';
+import { ViewUserProfilePage } from '../../../src/ui/pages/profile/ViewUserProfilePage';
 
 let newSettings;
 
-test.beforeEach(async ({ page, user, factories }) => {
-  await signUpUser(page, user);
+test.beforeEach(async ({ loggedInUserAndPage, factories }) => {
+  const { registeredUser } = loggedInUserAndPage;
 
-  newSettings = factories.userSettings.generateUserSettings({ user });
+  newSettings = factories.userSettings.generateUserSettings({
+    user: registeredUser,
+  });
 });
 
 test('Update URL and Bio settings for registered user', async ({
-  editSettingsPage,
-  viewUserProfilePage,
+  loggedInUserAndPage,
 }) => {
-  await editSettingsPage.open();
-  await editSettingsPage.fillProfilePictureUrlField(
+  const { page } = loggedInUserAndPage;
+
+  const editProfileSettingsPage = new EditProfileSettingsPage(page);
+  const viewUserProfilePage = new ViewUserProfilePage(page);
+
+  await editProfileSettingsPage.open();
+  await editProfileSettingsPage.fillProfilePictureUrlField(
     newSettings.profilPictureUrl,
   );
-  await editSettingsPage.fillBioTextArea(newSettings.bio);
-  await editSettingsPage.clickUpdateSettingsButton();
-  await editSettingsPage.assertProfilePictureUrlHasValue(
+  await editProfileSettingsPage.fillBioTextArea(newSettings.bio);
+  await editProfileSettingsPage.clickUpdateSettingsButton();
+  await editProfileSettingsPage.assertProfilePictureUrlHasValue(
     newSettings.profilPictureUrl,
   );
   await viewUserProfilePage.assertBioHasText(newSettings.bio);
   await viewUserProfilePage.assertUsernameIsCorrect(newSettings.username);
   await viewUserProfilePage.clickEditProfileSettingsLink();
-  await editSettingsPage.assertProfilePictureUrlHasValue(
+  await editProfileSettingsPage.assertProfilePictureUrlHasValue(
     newSettings.profilPictureUrl,
   );
-  await editSettingsPage.assertBioHasValue(newSettings.bio);
+  await editProfileSettingsPage.assertBioHasValue(newSettings.bio);
 });

@@ -1,28 +1,32 @@
 import { test } from '../../_fixtures/fixtures';
-import { signUpUser } from '../../../src/ui/actions/auth/signUpUser';
+import { EditProfileSettingsPage } from '../../../src/ui/pages/profile/EditProfileSettingsPage';
+import { ViewUserProfilePage } from '../../../src/ui/pages/profile/ViewUserProfilePage';
+import { SignInPage } from '../../../src/ui/pages/auth/SignInPage';
+import { InternalHomePage } from '../../../src/ui/pages/home/InternalHomePage';
 
 let newPassword;
 
-test.beforeEach(async ({ page, user, factories }) => {
-  await signUpUser(page, user);
-
+test.beforeEach(async ({ loggedInUserAndPage, factories }) => {
   newPassword = factories.user.generatePassword();
 });
 
 test('Login with new password after it was updated from settings', async ({
-  editSettingsPage,
-  viewUserProfilePage,
-  signInPage,
-  internalHomePage,
-  user,
+  loggedInUserAndPage,
 }) => {
-  await editSettingsPage.open();
-  await editSettingsPage.fillNewPasswordField(newPassword);
-  await editSettingsPage.clickUpdateSettingsButton();
+  const { page, registeredUser } = loggedInUserAndPage;
+
+  const editProfileSettingsPage = new EditProfileSettingsPage(page);
+  const viewUserProfilePage = new ViewUserProfilePage(page);
+  const signInPage = new SignInPage(page);
+  const internalHomePage = new InternalHomePage(page);
+
+  await editProfileSettingsPage.open();
+  await editProfileSettingsPage.fillNewPasswordField(newPassword);
+  await editProfileSettingsPage.clickUpdateSettingsButton();
   await viewUserProfilePage.clickEditProfileSettingsLink();
-  await editSettingsPage.clickLogoutButton();
+  await editProfileSettingsPage.clickLogoutButton();
   await signInPage.open();
-  await signInPage.fillEmailField(user.email);
+  await signInPage.fillEmailField(registeredUser.email);
   await signInPage.fillPasswordField(newPassword);
   await signInPage.clickSignInButton();
   await internalHomePage.yourFeed.assertTabLinkVisible();

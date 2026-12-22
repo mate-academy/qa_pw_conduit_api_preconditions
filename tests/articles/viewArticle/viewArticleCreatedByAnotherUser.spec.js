@@ -1,25 +1,47 @@
 import { test } from '../../_fixtures/fixtures';
 import { InternalViewArticlePage } from '../../../src/ui/pages/article/view/InternalViewArticlePage';
-import { createArticle } from '../../../src/ui/actions/articles/createArticle';
-import { signUpUser } from '../../../src/ui/actions/auth/signUpUser';
+import { generateStorageStateForAuth } from '../../../src/common/helpers/generateStorageStateForAuth';
 
-test.use({ contextsNumber: 2, usersNumber: 2 });
+test.use({ usersNumber: 2 });
 
-test.beforeEach(async ({ pages, users, articleWithoutTags }) => {
-  await signUpUser(pages[0], users[0], 1);
-  await signUpUser(pages[1], users[1], 2);
-  await createArticle(pages[0], articleWithoutTags, 1);
-});
+test.beforeEach(
+  async ({ articlesApi, registeredUsers, articleWithoutTags }) => {
+    const response = await articlesApi.createArticle(
+      {
+        title: articleWithoutTags.title,
+        description: articleWithoutTags.description,
+        body: articleWithoutTags.text,
+        tagList: [],
+      },
+      registeredUsers[0].token,
+    );
+
+    await articlesApi.assertSuccessResponseCode(response);
+
+    const slug = await articlesApi.parseSlugFromResponse(response);
+    articleWithoutTags.url = `/article/${slug}`;
+  },
+);
 
 test('View an article created by another registered user', async ({
   articleWithoutTags,
-  pages,
-  users,
+  browser,
+  registeredUsers,
 }) => {
-  const page = new InternalViewArticlePage(pages[1], 2);
+  const storageState = generateStorageStateForAuth(registeredUsers[1]);
+  const context = await browser.newContext(storageState);
+  const page = await context.newPage();
 
-  await page.open(articleWithoutTags.url);
-  await page.articleHeader.assertTitleIsVisible(articleWithoutTags.title);
-  await page.articleContent.assertArticleTextIsVisible(articleWithoutTags.text);
-  await page.articleHeader.assertAuthorNameIsVisible(users[0].username);
+  const viewArticlePage = new InternalViewArticlePage(page, 2);
+
+  await viewArticlePage.open(articleWithoutTags.url);
+  await viewArticlePage.articleHeader.assertTitleIsVisible(
+    articleWithoutTags.title,
+  );
+  await viewArticlePage.articleContent.assertArticleTextIsVisible(
+    articleWithoutTags.text,
+  );
+  await viewArticlePage.articleHeader.assertAuthorNameIsVisible(
+    registeredUsers[0].username,
+  );
 });
